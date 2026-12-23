@@ -1,0 +1,62 @@
+name: Test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  pull-requests: read
+
+jobs:
+  test-bot:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - id: homebrew
+        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ steps.homebrew.outputs.gems-path }}
+          key: ${{ matrix.os }}-rubygems-${{ steps.homebrew.outputs.gems-hash }}
+          restore-keys: ${{ matrix.os }}-rubygems-
+      - run: brew test-bot --only-cleanup-before
+      - run: brew test-bot --only-setup
+      - run: brew test-bot --only-tap-syntax
+      - id: packages
+        if: github.event_name == 'pull_request'
+        run: brew test-bot --only-packages-detect
+      - if: steps.packages.outputs.testing_formulae || steps.packages.outputs.deleted_formulae
+        env:
+          TESTING_FORMULAE: ${{ steps.packages.outputs.testing_formulae }}
+          ADDED_FORMULAE: ${{ steps.packages.outputs.added_formulae }}
+          DELETED_FORMULAE: ${{ steps.packages.outputs.deleted_formulae }}
+        run: |
+          brew test-bot --only-formulae \
+            --testing-formulae="$TESTING_FORMULAE" \
+            --added-formulae="$ADDED_FORMULAE" \
+            --deleted-formulae="$DELETED_FORMULAE"
+      - if: "!cancelled() && steps.packages.outcome == 'success' && steps.packages.outputs.testing_casks"
+        env:
+          TESTING_CASKS: ${{ steps.packages.outputs.testing_casks }}
+          ADDED_CASKS: ${{ steps.packages.outputs.added_casks }}
+        run: |
+          brew test-bot --only-casks \
+            --testing-casks="$TESTING_CASKS" \
+            --added-casks="$ADDED_CASKS"
+      - if: steps.packages.outputs.testing_formulae
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: bottles_${{ matrix.os }}
+          path: '*.bottle.*'
+          if-no-files-found: error
+          compression-level: 0

@@ -1,0 +1,67 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Pull request number
+        required: true
+        type: string
+      head_sha:
+        description: Reviewed head SHA
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency: bottling
+
+jobs:
+  pr-pull:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      attestations: write
+      checks: read
+      contents: write
+      id-token: write
+      issues: read
+      pull-requests: write
+    steps:
+      - name: Validate
+        shell: bash
+        env:
+          HEAD_SHA: ${{ inputs.head_sha }}
+          PULL_REQUEST: ${{ inputs.pull_request }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [[ "$PULL_REQUEST" =~ ^[1-9][0-9]*$ ]]
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          gh pr view "$PULL_REQUEST" --json state,isDraft,baseRefName,headRefOid |
+            jq -e --arg sha "$HEAD_SHA" '.state == "OPEN" and .isDraft == false and .baseRefName == "master" and .headRefOid == $sha'
+          run=$(gh run list --workflow tests.yml --event pull_request --commit "$HEAD_SHA" --limit 1 --json databaseId,conclusion |
+            jq -er '.[0] | select(.conclusion == "success") | .databaseId')
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" |
+            jq -e '[.artifacts[] | select(.expired == false) | .name] | contains(["bottles_macos-15", "bottles_macos-26", "bottles_xcode-27"])'
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - id: git
+        uses: Homebrew/actions/git-user-config@adc387859055a3361ce97cd8b835d79563269a3f
+      - id: bottles
+        env:
+          HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_GIT_COMMITTER_NAME: ${{ steps.git.outputs.name }}
+          HOMEBREW_GIT_COMMITTER_EMAIL: ${{ steps.git.outputs.email }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          PULL_REQUEST: ${{ inputs.pull_request }}
+        run: brew pr-pull --retain-bottle-dir --tap="$GITHUB_REPOSITORY" --head-sha="$HEAD_SHA" "$PULL_REQUEST"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: '${{ steps.bottles.outputs.bottle_path }}/*.tar.gz'
+      - uses: Homebrew/actions/git-try-push@adc387859055a3361ce97cd8b835d79563269a3f
+        with:
+          branch: master
