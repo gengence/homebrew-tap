@@ -11,6 +11,13 @@ class Pdce < Formula
     strategy :github_releases
   end
 
+  bottle do
+    root_url "https://github.com/gengence/homebrew-tap/releases/download/pdce-0.1.0"
+    sha256 cellar: :any_skip_relocation, arm64_golden_gate: "b572941dcc8df14533f8817eb33e98e81e2ba0c2e3ebd700ee98bf246141aeca"
+    sha256 cellar: :any_skip_relocation, arm64_tahoe:       "692282da5b2b4300f24d0f6c9b54ff1957a1d3afd24cd67fe68ff34320f3cc1d"
+    sha256 cellar: :any_skip_relocation, arm64_sequoia:     "2019aeac21c33a85a7cc9c6f2fcefcef16349cfc85cc82fe4bbf900c6aacb78f"
+  end
+
   depends_on "rust" => :build
   depends_on arch: :arm64
   depends_on :macos
