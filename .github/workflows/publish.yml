@@ -19,6 +19,7 @@ concurrency: bottling
 jobs:
   pr-pull:
     if: github.ref == 'refs/heads/master'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
