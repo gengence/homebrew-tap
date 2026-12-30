@@ -47,11 +47,11 @@ jobs:
             jq -er '.[0] | select(.conclusion == "success") | .databaseId')
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" |
             jq -e '[.artifacts[] | select(.expired == false) | .name] | contains(["bottles_macos-15", "bottles_macos-26", "bottles_xcode-27"])'
-      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f
+      - uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
       - id: git
-        uses: Homebrew/actions/git-user-config@adc387859055a3361ce97cd8b835d79563269a3f
+        uses: Homebrew/actions/git-user-config@8cb84bb24421587dec8b6428eaff69339e71b29c
       - id: bottles
         env:
           HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -63,6 +63,6 @@ jobs:
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
           subject-path: '${{ steps.bottles.outputs.bottle_path }}/*.tar.gz'
-      - uses: Homebrew/actions/git-try-push@adc387859055a3361ce97cd8b835d79563269a3f
+      - uses: Homebrew/actions/git-try-push@8cb84bb24421587dec8b6428eaff69339e71b29c
         with:
           branch: master
