@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - id: homebrew
-        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f
+        uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
